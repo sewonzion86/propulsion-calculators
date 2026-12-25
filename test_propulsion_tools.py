@@ -1,4 +1,3 @@
-"""Checks for propulsion_tools.py. Run with: python -m unittest -v"""
 import math
 import unittest
 

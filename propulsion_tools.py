@@ -1,29 +1,17 @@
-"""Propulsion and stress calculators for quick design checks.
-
-Sewon Zion S, December 2026
-
-Two small classes:
-    JetEngineCalculator   thrust, blade root stress, safety factor, blade growth, creep
-    EngineeringToolbox    hoop stress, constrained thermal stress, rotating blade stress
-
-SI units everywhere: Pa, m, kg, s, K. Run the file for a worked example,
-or with --menu for an interactive calculator.
-"""
 import math
 import sys
 from dataclasses import dataclass
 
-GAS_CONSTANT = 8.314  # J/(mol K)
+GAS_CONSTANT = 8.314
 
 
 @dataclass(frozen=True)
 class Material:
-    """Properties at the working temperature."""
     name: str
-    density: float         # kg/m3
-    youngs_modulus: float  # Pa
-    yield_strength: float  # Pa
-    expansion: float       # 1/K
+    density: float
+    youngs_modulus: float
+    yield_strength: float
+    expansion: float
 
 
 EXAMPLE_ALLOY = Material("example nickel alloy", 8200.0, 200e9, 800e6, 1.4e-5)
@@ -36,11 +24,6 @@ def _positive(**values):
 
 
 def blade_root_stress(density, rpm, r_mean, height, area_ratio=1.0):
-    """Centrifugal stress at the root of a blade whose area falls linearly from hub to tip.
-
-    area_ratio is tip area divided by root area. A value of 1 is a uniform blade,
-    for which the result is density * omega**2 * r_mean * height.
-    """
     _positive(density=density, rpm=rpm, r_mean=r_mean, height=height)
     if not 0 <= area_ratio <= 1:
         raise ValueError("area_ratio must lie between 0 and 1")
@@ -55,7 +38,6 @@ class JetEngineCalculator:
 
     @staticmethod
     def thrust(mass_flow, v_exit, v_flight, p_exit=0.0, p_ambient=0.0, a_exit=0.0):
-        """Net thrust: momentum change plus the pressure force on the nozzle exit."""
         _positive(mass_flow=mass_flow)
         return mass_flow * (v_exit - v_flight) + (p_exit - p_ambient) * a_exit
 
@@ -67,18 +49,15 @@ class JetEngineCalculator:
         return self.material.yield_strength / stress
 
     def speed_limit(self, r_mean, height, area_ratio=1.0, safety_factor=2.0):
-        """Highest speed in RPM that keeps the chosen safety factor against yield."""
         at_1000 = self.root_stress(1000, r_mean, height, area_ratio)
         return 1000 * math.sqrt(self.material.yield_strength / safety_factor / at_1000)
 
     def blade_growth(self, root_stress, height, delta_t):
-        """Radial growth: elastic stretch at the mean stress (about half the root value) plus thermal."""
         stretch = 0.5 * root_stress / self.material.youngs_modulus * height
         return stretch, self.material.expansion * delta_t * height
 
     @staticmethod
     def norton_rate(stress, temperature, a, n, q):
-        """Steady creep rate in 1/s. a, n and q must come from data for the alloy."""
         _positive(stress=stress, temperature=temperature)
         return a * stress**n * math.exp(-q / (GAS_CONSTANT * temperature))
 
@@ -89,20 +68,17 @@ class JetEngineCalculator:
 
     @classmethod
     def rupture_life(cls, temperature, test_temperature, test_hours, c=20.0):
-        """Rupture life in hours at the same stress, scaled from one creep test."""
         return 10 ** (cls.larson_miller(test_temperature, test_hours, c) / temperature - c)
 
 
 class EngineeringToolbox:
     @staticmethod
     def hoop_stress(pressure, radius, thickness):
-        """Thin-walled cylinder, valid while radius/thickness is above about 10."""
         _positive(pressure=pressure, radius=radius, thickness=thickness)
         return pressure * radius / thickness
 
     @staticmethod
     def thermal_stress(youngs_modulus, expansion, delta_t):
-        """Elastic stress in a bar that is held at both ends."""
         return youngs_modulus * expansion * delta_t
 
     rotating_stress = staticmethod(blade_root_stress)
